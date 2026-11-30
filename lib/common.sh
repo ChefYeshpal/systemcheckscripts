@@ -254,6 +254,15 @@ _run_loop() {
 	# after the sleep finishes.
 	trap '[[ -n "${sleeper}" ]] && kill "${sleeper}" 2>/dev/null; exit 0' TERM INT
 
+	# Rate-based monitors (CPU usage, disk throughput) need two readings, so
+	# wait a second after the baseline taken in mon_init. Otherwise the first
+	# row of every run has blank usage/throughput.
+	if [[ "${MON_NEEDS_BASELINE:-0}" == 1 ]]; then
+		sleep 1 &
+		sleeper=$!
+		wait "${sleeper}" 2>/dev/null || true
+	fi
+
 	while true; do
 		mon_sample
 		write_sample

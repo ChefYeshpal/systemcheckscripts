@@ -43,7 +43,7 @@ mon_sample() {
 
 mon_summary() {
 	csv_stats "$1" 2 "RAM used" "%"
-	csv_stats "$1" 3 "RAM used" " MB"
+	csv_stats "$1" 3 "RAM used (MB)" " MB"
 	csv_stats "$1" 4 "RAM available" " MB"
 	csv_stats "$1" 5 "Swap used" " MB"
 }

@@ -145,11 +145,17 @@ def report_battery(b: pd.DataFrame) -> None:
     pct = b["percent"].dropna() if "percent" in b else pd.Series(dtype=float)
     if not pct.empty:
         print(f"  Now: {pct.iloc[-1]:.0f}% ({last.get('status', '?')})")
+    # Health is only trustworthy near full charge; the fuel gauge re-estimates
+    # capacity wildly when the battery is nearly empty.
     health = b["health_pct"].dropna() if "health_pct" in b else pd.Series(dtype=float)
     if not health.empty:
-        print(f"  Health: {health.iloc[-1]:.1f}% of design capacity")
+        near_full = b.loc[(b["percent"] >= 90) & b["health_pct"].notna(), "health_pct"]
+        if not near_full.empty:
+            print(f"  Health: {near_full.iloc[-1]:.1f}% of design capacity (read near full charge)")
+        else:
+            print(f"  Health: ~{health.iloc[-1]:.1f}% (rough: no reading near full charge yet)")
     cycles = b["cycle_count"].dropna() if "cycle_count" in b else pd.Series(dtype=float)
-    if not cycles.empty:
+    if not cycles.empty and cycles.iloc[-1] > 0:
         print(f"  Charge cycles: {cycles.iloc[-1]:.0f}")
 
     dis_runs = battery_runs(b, "Discharging")

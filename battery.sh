@@ -154,7 +154,12 @@ mon_summary() {
 			if (n == 1) first = substr($1, 12, 8)
 			last = substr($1, 12, 8)
 			if ($2 != "") pct = $2
-			if ($7 != "") health = $7
+			# Health is only trustworthy near full charge; the fuel gauge
+			# re-estimates capacity wildly when the battery is nearly empty.
+			if ($7 != "") {
+				hany = $7
+				if ($2 + 0 >= 90) hfull = $7
+			}
 			if ($8 != "") cycles = $8
 			status = $3
 			if (n > 1) {
@@ -175,8 +180,9 @@ mon_summary() {
 			if (n == 0) { print "No samples yet."; exit }
 			printf "Samples:           %d (%s to %s)\n", n, first, last
 			printf "Charge now:        %s%% (%s)\n", pct, status
-			if (health != "") printf "Battery health:    %s%% of design capacity\n", health
-			if (cycles != "") printf "Charge cycles:     %s\n", cycles
+			if (hfull != "") printf "Battery health:    %s%% of design capacity (read near full charge)\n", hfull
+			else if (hany != "") printf "Battery health:    ~%s%% (rough: no reading near full charge yet)\n", hany
+			if (cycles + 0 > 0) printf "Charge cycles:     %s\n", cycles
 			printf "On battery:        %s\n", hm(dis)
 			printf "Charging:          %s\n", hm(chg)
 			if (dis >= 600 && drop > 0) {
@@ -184,7 +190,7 @@ mon_summary() {
 				printf "Drain rate:        %.1f %%/hour\n", rate
 				if (wdt > 0) printf "Avg power draw:    %.1f W (on battery)\n", wsum / wdt
 				printf "Full-charge life:  ~%.1f h at this rate\n", 100 / rate
-				printf "Remaining:         ~%.1f h from %s%%\n", pct / rate, pct
+				if (status == "Discharging") printf "Remaining:         ~%.1f h from %s%%\n", pct / rate, pct
 			} else {
 				print "Drain rate:        not enough discharge data yet (needs 10+ min on battery)"
 			}
