@@ -13,11 +13,14 @@ systemcheckscripts/
 ├── cpu.sh              CPU temperature, usage, frequency, load, fan speed
 ├── memory.sh           RAM and swap usage
 ├── disk.sh             disk space and read/write throughput
+├── archive.sh          gzip old logs to save space (bash)
 ├── lib/common.sh       shared code (the start/stop/log machinery)
 ├── analyze/
-│   ├── report.py       numbers + graphs from the logs
+│   ├── report.py       numbers + graphs for recent days
+│   ├── trends.py       long-term trends, forecasts, usage heatmaps
 │   └── requirements.txt
 ├── logs/               CSV logs, one folder per monitor (git-ignored)
+│   └── rollup/         small daily/hourly/session summaries made by trends.py
 └── reports/            generated graphs (git-ignored)
 ```
 
@@ -28,6 +31,7 @@ systemcheckscripts/
 ./startup.sh status           # see what's running
 ./startup.sh summary          # quick numbers from today's logs
 ./startup.sh report           # graph + numbers (needs python, see below)
+./startup.sh trends           # long-term trends and forecasts (needs python, see below)
 ./startup.sh stop             # stop everything
 ```
 
@@ -90,10 +94,43 @@ Then:
 
 It prints a summary (battery drain rate in %/hour, average watts, discharge sessions, temperatures, memory, disk) and saves a multi-panel graph to `reports/`.
 
+## Long-term trends (weeks and months)
+
+`report.py` looks at the last day or so, minute by minute. `trends.py` zooms out to one point per day or week, so you can see how the machine is aging.
+
+```bash
+./startup.sh trends                  # refresh the summaries, print trends, save graphs
+./startup.sh trends --days 90        # graph only the last 90 days
+./startup.sh trends --no-plot        # numbers only
+./startup.sh trends --rebuild        # rebuild the summaries from the raw logs
+./startup.sh archive                 # gzip logs older than 30 days (--dry-run to preview)
+```
+
+What it reports (all in one summary, plus two graphs in `reports/`):
+
+- **Battery health**, read only near full charge (the gauge is unreliable when the battery is low), with a straight-line trend and a rough "reaches 50% around ..." forecast.
+- **Measured capacity:** the energy actually drawn (watts x time) per percent drained, per discharge session. It does not depend on the gauge's own estimate, so it separates battery wear from how hard you were working the laptop. Readings below 5% are ignored.
+- **Cooling:** daily 95th-percentile CPU temperature, temperature at a comparable 20-60% CPU load, and the share of time above 90 °C. If the same load runs hotter month after month, suspect dust or dried paste.
+- **Usage:** hours on battery vs plugged in, and weekday-by-hour heatmaps of CPU usage and power draw.
+- **Disk:** free space trend and a rough "full in N days" estimate.
+- **RAM and swap:** daily average and peak.
+
+How it works: `trends.py` reads every raw log (including `.csv.gz`) and boils it down into three small files in `logs/rollup/` (`daily.csv`, `hourly.csv`, `sessions.csv`). Rows for days whose raw logs are gone are kept, so you can compress, move or delete old raw logs without losing the history. Trends use a robust fit (Theil-Sen), so one odd reading barely moves them. Forecasts need real data: about 4 weeks for battery health, a week for disk space, and the "first week" comparisons appear after 2 weeks.
+
+Raw logs are roughly 0.3 MB per day (about 100 MB a year at the default intervals). `archive.sh` shrinks old ones about 4x without deleting anything; `report.py` and `trends.py` read the compressed files directly. After updating the scripts, run `./startup.sh trends --rebuild` once so the summaries are recomputed with the new code.
+
 ## Run at login
 
-- GNOME: open **Startup Applications** and add `/full/path/to/systemcheckscripts/startup.sh start`
-- or with cron (`crontab -e`): `@reboot /full/path/to/systemcheckscripts/startup.sh start`
+Logging only builds a useful history if it runs all the time. `startup.sh start` does nothing when the loggers are already running, so it is safe to call as often as you like.
+
+- **bspwm** (or any window manager): add this line to `~/.config/bspwm/bspwmrc`, adjusting the path:
+  ```bash
+  ~/path/to/systemcheckscripts/startup.sh start >/dev/null 2>&1 &
+  ```
+- **GNOME / KDE:** add `/full/path/to/systemcheckscripts/startup.sh start` in **Startup Applications**.
+- **Any desktop, via cron** (`crontab -e`): `@reboot /full/path/to/systemcheckscripts/startup.sh start`
+
+Optionally archive old logs once a week: `0 4 * * 0 /full/path/to/systemcheckscripts/archive.sh` in your crontab.
 
 ## Settings (environment variables)
 

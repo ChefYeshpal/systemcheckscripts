@@ -159,10 +159,10 @@ _state_file() { printf '%s/%s.state' "${SCS_RUN_DIR}" "${MON_NAME}"; }
 # True if the pid exists and is not a zombie (a finished process that
 # nobody has reaped yet still answers `kill -0`).
 _pid_alive() {
-	local pid="$1" skip="" state=""
+	local pid="$1" state=""
 	kill -0 "${pid}" 2>/dev/null || return 1
 	if [[ -r "/proc/${pid}/stat" ]]; then
-		read -r skip skip state _ <"/proc/${pid}/stat"
+		read -r _ _ state _ <"/proc/${pid}/stat"
 		[[ "${state}" == "Z" ]] && return 1
 	fi
 	return 0

@@ -25,8 +25,12 @@ Commands
   status                           show which monitors are running
   once                             take one reading from every monitor
   summary                          quick numbers from today's logs
-  report [options]                 graphs + numbers over time (python,
-                                   see analyze/report.py --help)
+  report [options]                 graphs + numbers for the last day or so
+                                   (python, see analyze/report.py --help)
+  trends [options]                 long-term view: health/cooling/disk trends,
+                                   forecasts, usage heatmaps (python, see
+                                   analyze/trends.py --help)
+  archive [--days N] [--dry-run]   gzip logs older than N days (default 30)
   help                             this message
 
 With no command, 'start' is assumed.
@@ -35,6 +39,7 @@ Examples
   ./startup.sh                     start everything
   ./startup.sh start --for 2h      log everything for 2 hours, then stop
   ./startup.sh report --days 7     report for the last week
+  ./startup.sh trends              what has changed over weeks and months
 EOF
 }
 
@@ -88,10 +93,15 @@ case "${cmd}" in
 			"${SCS_ROOT}/${m}.sh" summary
 		done
 		;;
-	report)
+	report | trends)
 		py="python3"
 		[[ -x "${SCS_ROOT}/venv/bin/python" ]] && py="${SCS_ROOT}/venv/bin/python"
-		exec "${py}" "${SCS_ROOT}/analyze/report.py" "$@"
+		script="report.py"
+		[[ "${cmd}" == "trends" ]] && script="trends.py"
+		exec "${py}" "${SCS_ROOT}/analyze/${script}" "$@"
+		;;
+	archive)
+		exec bash "${SCS_ROOT}/archive.sh" "$@"
 		;;
 	*)
 		printf 'Unknown command: %s\n\n' "${cmd}" >&2

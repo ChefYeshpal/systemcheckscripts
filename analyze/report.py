@@ -62,7 +62,9 @@ PANELS = [
 def load(monitor: str, log_dir: Path, since: pd.Timestamp | None) -> pd.DataFrame:
     """All CSVs of one monitor as one time-sorted frame (local wall-clock time)."""
     frames = []
-    for f in sorted((log_dir / monitor).glob("*.csv")):
+    # Plain CSVs plus the .csv.gz files made by archive.sh.
+    files = sorted((log_dir / monitor).glob("*.csv")) + sorted((log_dir / monitor).glob("*.csv.gz"))
+    for f in files:
         try:
             frames.append(pd.read_csv(f, on_bad_lines="skip"))
         except (pd.errors.EmptyDataError, OSError):
